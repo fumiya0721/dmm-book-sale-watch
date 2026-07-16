@@ -2,11 +2,11 @@ name: daily
 
 on:
   schedule:
-    - cron: "0 21 * * *"     # 毎日 06:00 JST
-  workflow_dispatch:          # 手動実行ボタン(初回はこれを押す)
+    - cron: "0 21 * * *"
+  workflow_dispatch:
 
 permissions:
-  contents: write             # 価格履歴をリポジトリに書き戻すため
+  contents: write
   pages: write
   id-token: write
 
@@ -22,18 +22,23 @@ jobs:
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
-
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-
       - name: Crawl, detect, build
         env:
           DMM_API_ID: ${{ secrets.DMM_API_ID }}
           DMM_AFFILIATE_ID: ${{ secrets.DMM_AFFILIATE_ID }}
         run: python main.py
-
-      # 価格履歴をリポジトリに積む。これが唯一の資産なので、必ず残す。
+      - name: Post to Bluesky / X
+        env:
+          BSKY_HANDLE: ${{ secrets.BSKY_HANDLE }}
+          BSKY_APP_PASSWORD: ${{ secrets.BSKY_APP_PASSWORD }}
+          X_API_KEY: ${{ secrets.X_API_KEY }}
+          X_API_SECRET: ${{ secrets.X_API_SECRET }}
+          X_ACCESS_TOKEN: ${{ secrets.X_ACCESS_TOKEN }}
+          X_ACCESS_SECRET: ${{ secrets.X_ACCESS_SECRET }}
+        run: python post.py
       - name: Commit price history
         run: |
           git config user.name  "github-actions[bot]"
@@ -41,7 +46,6 @@ jobs:
           git add data/
           git diff --staged --quiet || git commit -m "data: $(date -u +%Y-%m-%d)"
           git push
-
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
